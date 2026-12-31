@@ -1,0 +1,49 @@
+import { expect, type Page, test } from "@playwright/test";
+import { login, saveCompanySettings, uploadReceipt } from "./helpers";
+
+async function toggleMealPrice(page: Page) {
+  await page.goto("/settings");
+  await page.getByRole("checkbox", { name: "Preis der Mahlzeit getrennt erfassen" }).click();
+  await saveCompanySettings(page);
+}
+
+// Runs after the desktop flow (file order), so the account exists. The e2e
+// server has no reader; the suggestion is added to the API's answer.
+test("a separate meal price counts instead of the receipt total", async ({ page }) => {
+  await login(page);
+  await toggleMealPrice(page);
+
+  await page.route(/\/api\/receipts\/\d+$/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const receipt = await (await route.fetch()).json();
+    if (receipt.status === "checked") return route.fulfill({ json: receipt });
+    return route.fulfill({
+      json: {
+        ...receipt,
+        date: "2026-04-14",
+        total: 1240,
+        mealPrice: 600,
+        merchant: "REWE",
+        extraction: "done",
+        extracted: { excludedItems: ["Spülmittel 2,49", "Batterien 3,91"], uncertain: ["mealPrice"] },
+      },
+    });
+  });
+  await page.goto("/");
+  await uploadReceipt(page, "mixed.png", 17);
+  await expect(page.locator("#mealPrice")).toHaveValue("6,00");
+  await expect(page.getByText("Spülmittel 2,49")).toBeVisible();
+  const check = page.getByRole("button", { name: "Prüfen & weiter" });
+  await page.fill("#mealPrice", "12,41");
+  await expect(page.getByText("darf nicht über dem Gesamtbetrag liegen")).toBeVisible();
+  await expect(check).toBeDisabled();
+  await page.fill("#mealPrice", "6,50");
+  await check.click();
+  await expect(page.getByText("Beleg geprüft").first()).toBeVisible();
+
+  await page.goto("/month/2026-04");
+  await expect(page.getByText("6,50 €").first()).toBeVisible();
+  await expect(page.getByText("7,67 €")).toHaveCount(0);
+
+  await toggleMealPrice(page);
+});

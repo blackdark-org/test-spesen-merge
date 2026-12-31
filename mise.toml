@@ -8,4 +8,7 @@ typst = "0.15.1"
 
 [tasks.check]
 description = "Run checks across all apps"
-run = ["mise -C apps/spesen run check"]
+run = [
+  "mise -C apps/spesen run check",
+  "mise -C apps/mahlzeit run check",
+]
