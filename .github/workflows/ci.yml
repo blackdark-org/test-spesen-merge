@@ -60,12 +60,13 @@ jobs:
           while IFS= read -r -d '' path; do
             case "$path" in
               .github/workflows/*) go=true web=true docker=true ;;
-              cmd/*|internal/*|data/*|go.mod|go.sum) go=true docker=true ;;
-              web/*) web=true docker=true ;;
-              docker/*) docker=true ;;
+              internal/*|go.mod|go.sum) go=true docker=true ;;
+              apps/spesen/cmd/*|apps/spesen/internal/*|apps/spesen/data/*|apps/spesen/fixtures/*) go=true docker=true ;;
+              apps/spesen/web/*) web=true docker=true ;;
+              apps/spesen/docker/*|.dockerignore) docker=true ;;
             esac
             case "$path" in
-              mise.toml|.mise.toml|mise.lock|.config/mise*|mise/*|.mise/*) go=true web=true ;;
+              mise.toml|.mise.toml|mise.lock|.config/mise*|mise/*|.mise/*|apps/spesen/mise.toml) go=true web=true ;;
             esac
             case "$path" in
               .github/*|renovate.json|renovate.json5) lint=true ;;
@@ -107,11 +108,11 @@ jobs:
           cache_save: ${{ github.workflow == 'CI' && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
       - name: Format
         run: |
-          files=$(gofmt -l cmd internal web data)
+          files=$(gofmt -l apps/spesen/cmd apps/spesen/internal apps/spesen/web apps/spesen/data)
           test -z "$files" || { printf '%s\n' "$files" >&2; exit 1; }
-      - run: go vet ./...
+      - run: go vet ./apps/spesen/...
       - name: Tests (calculation, SQLite integration, API, Typst export, S3)
-        run: go test ./...
+        run: go test ./apps/spesen/...
         env:
           SPESEN_TYPST: typst
           SPESEN_TEST_S3_ENDPOINT: http://127.0.0.1:7070
@@ -125,7 +126,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: web
+        working-directory: apps/spesen/web
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -139,22 +140,22 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
-          restore-keys: pnpm-${{ runner.os }}-
+          key: pnpm-spesen-${{ runner.os }}-${{ hashFiles('apps/spesen/web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-spesen-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - name: Generated API client is up to date
         working-directory: .
         run: |
-          go run ./cmd/spesen openapi > web/openapi.json
-          pnpm --dir web gen:api
-          git add --intent-to-add -- web/openapi.json web/src/api/gen
-          git diff --exit-code HEAD -- web/openapi.json web/src/api/gen
+          go run ./apps/spesen/cmd/spesen openapi > apps/spesen/web/openapi.json
+          pnpm --dir apps/spesen/web gen:api
+          git add --intent-to-add -- apps/spesen/web/openapi.json apps/spesen/web/src/api/gen
+          git diff --exit-code HEAD -- apps/spesen/web/openapi.json apps/spesen/web/src/api/gen
       - if: github.workflow == 'CI' && github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+          key: pnpm-spesen-${{ runner.os }}-${{ hashFiles('apps/spesen/web/pnpm-lock.yaml') }}
 
   e2e:
     needs: changes
@@ -174,23 +175,23 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
-          restore-keys: pnpm-${{ runner.os }}-
-      - run: pnpm --dir web install --frozen-lockfile
-      - run: pnpm --dir web build
-      - run: CGO_ENABLED=0 go build -o bin/spesen ./cmd/spesen
-      - run: pnpm --dir web exec playwright install --with-deps chromium
+          key: pnpm-spesen-${{ runner.os }}-${{ hashFiles('apps/spesen/web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-spesen-${{ runner.os }}-
+      - run: pnpm --dir apps/spesen/web install --frozen-lockfile
+      - run: pnpm --dir apps/spesen/web build
+      - run: CGO_ENABLED=0 go build -o apps/spesen/bin/spesen ./apps/spesen/cmd/spesen
+      - run: pnpm --dir apps/spesen/web exec playwright install --with-deps chromium
       - name: Playwright (F01 flow, 360 px layout)
-        run: pnpm --dir web e2e
+        run: pnpm --dir apps/spesen/web e2e
         env:
           CI: "1"
-          SPESEN_BIN: ${{ github.workspace }}/bin/spesen
+          SPESEN_BIN: ${{ github.workspace }}/apps/spesen/bin/spesen
           SPESEN_TYPST: typst
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
-          path: web/playwright-report
+          name: playwright-report-spesen
+          path: apps/spesen/web/playwright-report
 
   docker:
     needs: changes
@@ -213,19 +214,19 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: docker/Dockerfile
+          file: apps/spesen/docker/Dockerfile
           platforms: linux/amd64,linux/arm64
-          cache-from: type=gha
-          cache-to: ${{ github.workflow == 'CI' && github.ref == 'refs/heads/main' && github.event_name == 'push' && 'type=gha,mode=max' || '' }}
+          cache-from: type=gha,scope=spesen
+          cache-to: ${{ github.workflow == 'CI' && github.ref == 'refs/heads/main' && github.event_name == 'push' && 'type=gha,mode=max,scope=spesen' || '' }}
       - name: Load amd64 image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: docker/Dockerfile
+          file: apps/spesen/docker/Dockerfile
           platforms: linux/amd64
           load: true
           tags: spesen:ci
-          cache-from: type=gha
+          cache-from: type=gha,scope=spesen
       - name: Start nonroot with read-only root filesystem
         run: |
           docker run -d --name spesen --read-only --tmpfs /tmp -v spesen-data:/data -p 8080:8080 \
