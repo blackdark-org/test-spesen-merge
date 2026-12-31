@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/blackdark/mahlzeit/internal/calc"
-	"github.com/blackdark/mahlzeit/internal/export"
-	"github.com/blackdark/mahlzeit/internal/holidays"
-	"github.com/blackdark/mahlzeit/internal/money"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/calc"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/export"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/holidays"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/money"
 )
 
 // ReportRef is one generated report version.

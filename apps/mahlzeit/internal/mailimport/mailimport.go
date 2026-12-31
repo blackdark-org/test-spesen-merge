@@ -22,7 +22,7 @@ import (
 	_ "github.com/emersion/go-message/charset" // decode non-UTF-8 headers
 	"github.com/emersion/go-message/mail"
 
-	"github.com/blackdark/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
 )
 
 // Config configures the mailbox.

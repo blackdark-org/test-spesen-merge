@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/blackdark/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
 )
 
 // OpenAIBaseURL is used unless MAHLZEIT_EXTRACT_BASE_URL names another

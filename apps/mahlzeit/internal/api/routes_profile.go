@@ -6,8 +6,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/blackdark/mahlzeit/internal/app"
-	"github.com/blackdark/mahlzeit/internal/rates"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/rates"
 )
 
 type passwordBody struct {

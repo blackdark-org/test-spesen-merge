@@ -13,7 +13,7 @@ import (
 	"github.com/emersion/go-imap/v2/imapserver"
 	"github.com/emersion/go-imap/v2/imapserver/imapmemserver"
 
-	"github.com/blackdark/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
 )
 
 func mailbox(t *testing.T, raw string) *imapclient.Client {

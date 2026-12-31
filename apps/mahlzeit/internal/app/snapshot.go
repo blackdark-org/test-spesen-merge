@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/blackdark/mahlzeit/internal/export"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/export"
 )
 
 // snapshot freezes the month for its report and loads the originals of the

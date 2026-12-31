@@ -16,7 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/blackdark/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
 )
 
 // Path is where the MCP endpoint is served.

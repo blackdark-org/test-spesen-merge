@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/blackdark/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
 )
 
 // Finding is what an import run would do with one entry of the folder.

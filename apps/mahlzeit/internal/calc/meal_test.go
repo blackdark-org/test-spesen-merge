@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/blackdark/mahlzeit/internal/money"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/money"
 )
 
 func TestMeals(t *testing.T) {

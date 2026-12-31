@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/blackdark/mahlzeit/internal/folderimport"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/folderimport"
 )
 
 func TestExtractConfig(t *testing.T) {

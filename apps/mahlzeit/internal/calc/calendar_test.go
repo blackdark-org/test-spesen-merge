@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/blackdark/mahlzeit/internal/holidays"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/holidays"
 )
 
 func TestProvenWorkingDays(t *testing.T) {

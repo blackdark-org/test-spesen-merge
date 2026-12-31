@@ -7,7 +7,7 @@ Snap, mail or drop lunch receipts, let it apply the working-day and tax rules, a
 
 [![CI](https://github.com/BlackDark/mahlzeit/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackDark/mahlzeit/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/BlackDark/mahlzeit)](https://github.com/BlackDark/mahlzeit/releases/latest)
-[![License](https://img.shields.io/github/license/BlackDark/mahlzeit)](LICENSE)
+[![License](https://img.shields.io/github/license/BlackDark/mahlzeit)](../../LICENSE)
 
 [Operations](docs/OPERATIONS.md) · [Features](docs/features.md) · [Calculation rules](docs/CALCULATION_RULES.md) · [Changelog](CHANGELOG.md)
 
@@ -60,11 +60,11 @@ All features: [docs/features.md](docs/features.md).
 
 - [Operations and configuration](docs/OPERATIONS.md)
 - [Calculation rules](docs/CALCULATION_RULES.md) with legal sources
-- [Contributing](CONTRIBUTING.md): dev setup and `mise run check`. Issues and PRs are welcome.
+- [Contributing](../../CONTRIBUTING.md): dev setup and `mise run check`. Issues and PRs are welcome.
 
 ---
 
 <p align="center">
-<a href="https://github.com/BlackDark/mahlzeit/issues/new">Report a bug</a> · License: <a href="LICENSE">AGPL-3.0-only</a><br>
+<a href="https://github.com/BlackDark/mahlzeit/issues/new">Report a bug</a> · License: <a href="../../LICENSE">AGPL-3.0-only</a><br>
 <sub>Not tax advice; confirm the rules with your tax adviser.</sub>
 </p>

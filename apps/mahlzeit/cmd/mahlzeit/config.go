@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/blackdark/mahlzeit/internal/api"
-	"github.com/blackdark/mahlzeit/internal/app"
-	"github.com/blackdark/mahlzeit/internal/folderimport"
-	"github.com/blackdark/mahlzeit/internal/mailimport"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/api"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/folderimport"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/mailimport"
 )
 
 // Config is read from MAHLZEIT_* environment variables. Secrets can also be

@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/blackdark/mahlzeit/internal/export"
-	"github.com/blackdark/mahlzeit/internal/rates"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/export"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/rates"
 )
 
 // Error is a domain error with a stable code the UI translates.

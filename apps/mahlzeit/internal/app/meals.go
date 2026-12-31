@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/blackdark/mahlzeit/internal/calc"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/calc"
 )
 
 // SetMeal sets the meal a date's allowance is for; lunch is the default.

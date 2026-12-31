@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/blackdark/mahlzeit/internal/calc"
-	"github.com/blackdark/mahlzeit/internal/rates"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/calc"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/rates"
 )
 
 // newLoggedTypst wraps the real Typst binary so tests verify both real PDF

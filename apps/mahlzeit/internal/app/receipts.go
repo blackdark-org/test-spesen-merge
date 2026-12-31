@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/blackdark/mahlzeit/internal/money"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/money"
 )
 
 // Extraction is what the reader found on a receipt. Uncertain lists the

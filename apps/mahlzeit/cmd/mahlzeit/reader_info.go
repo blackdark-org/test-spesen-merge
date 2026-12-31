@@ -4,8 +4,8 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/blackdark/mahlzeit/internal/app"
-	"github.com/blackdark/mahlzeit/internal/extract"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/extract"
 )
 
 func (x ExtractConfig) Info() app.ReaderInfo {

@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/blackdark/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
 )
 
 // fakeApp stores imports by content; failing contents return their error.

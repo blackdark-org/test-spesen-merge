@@ -8,8 +8,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/blackdark/mahlzeit/internal/money"
-	"github.com/blackdark/mahlzeit/internal/rates"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/money"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/rates"
 )
 
 // TaxModel says how the taxable part of an allowance is taxed.

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/blackdark/mahlzeit/internal/money"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/money"
 )
 
 func TestManualReceiptSelectionAndModes(t *testing.T) {

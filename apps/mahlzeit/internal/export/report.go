@@ -12,8 +12,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/blackdark/mahlzeit/internal/calc"
-	"github.com/blackdark/mahlzeit/internal/money"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/calc"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/money"
 )
 
 //go:embed templates/*.typ

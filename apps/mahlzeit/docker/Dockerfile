@@ -4,14 +4,14 @@
 
 FROM --platform=$BUILDPLATFORM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS web
 WORKDIR /src/web
-# Node 26 images ship no corepack; keep in sync with packageManager in web/package.json
+# Node 26 images ship no corepack; keep in sync with packageManager in apps/mahlzeit/web/package.json
 ARG PNPM_VERSION=12.30.1
 RUN npm install --global "pnpm@${PNPM_VERSION}"
-COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
-COPY web/project.inlang project.inlang
-COPY web/messages messages
+COPY apps/mahlzeit/web/package.json apps/mahlzeit/web/pnpm-lock.yaml apps/mahlzeit/web/pnpm-workspace.yaml ./
+COPY apps/mahlzeit/web/project.inlang project.inlang
+COPY apps/mahlzeit/web/messages messages
 RUN pnpm install --frozen-lockfile
-COPY web/ ./
+COPY apps/mahlzeit/web/ ./
 RUN pnpm build
 
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS server
@@ -20,10 +20,10 @@ ARG VERSION=dev
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY . .
-COPY --from=web /src/web/dist web/dist
+COPY apps/mahlzeit/ apps/mahlzeit/
+COPY --from=web /src/web/dist apps/mahlzeit/web/dist
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/mahlzeit ./cmd/mahlzeit
+    go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/mahlzeit ./apps/mahlzeit/cmd/mahlzeit
 
 FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS typst
 ARG TARGETARCH

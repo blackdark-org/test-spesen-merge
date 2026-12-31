@@ -12,6 +12,11 @@ on:
         required: false
         type: string
         default: ""
+      app:
+        description: Limit checks to one app ("spesen" or "mahlzeit"). Empty runs both.
+        required: false
+        type: string
+        default: ""
   workflow_dispatch:
 
 permissions:
@@ -28,10 +33,14 @@ jobs:
     timeout-minutes: 5
     outputs:
       lint: ${{ steps.areas.outputs.lint }}
-      go: ${{ steps.areas.outputs.go }}
-      web: ${{ steps.areas.outputs.web }}
-      e2e: ${{ steps.areas.outputs.e2e }}
-      docker: ${{ steps.areas.outputs.docker }}
+      spesen_go: ${{ steps.areas.outputs.spesen_go }}
+      spesen_web: ${{ steps.areas.outputs.spesen_web }}
+      spesen_e2e: ${{ steps.areas.outputs.spesen_e2e }}
+      spesen_docker: ${{ steps.areas.outputs.spesen_docker }}
+      mahlzeit_go: ${{ steps.areas.outputs.mahlzeit_go }}
+      mahlzeit_web: ${{ steps.areas.outputs.mahlzeit_web }}
+      mahlzeit_e2e: ${{ steps.areas.outputs.mahlzeit_e2e }}
+      mahlzeit_docker: ${{ steps.areas.outputs.mahlzeit_docker }}
       sha: ${{ steps.commit.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,48 +53,95 @@ jobs:
       - id: areas
         env:
           CHECKOUT_REF: ${{ inputs.ref }}
+          TARGET_APP: ${{ inputs.app }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" != pull_request ] || [ -n "$CHECKOUT_REF" ]; then
-            {
-              echo "lint=true"
-              echo "go=true"
-              echo "web=true"
-              echo "e2e=true"
-              echo "docker=true"
-            } >> "$GITHUB_OUTPUT"
-            exit 0
+          spesen_go=false spesen_web=false spesen_docker=false
+          mahlzeit_go=false mahlzeit_web=false mahlzeit_docker=false
+          lint=false
+
+          if [ -n "$TARGET_APP" ]; then
+            case "$TARGET_APP" in
+              spesen) spesen_go=true spesen_web=true spesen_docker=true ;;
+              mahlzeit) mahlzeit_go=true mahlzeit_web=true mahlzeit_docker=true ;;
+              *) echo "unknown app: $TARGET_APP" >&2; exit 1 ;;
+            esac
+          elif [ "$GITHUB_EVENT_NAME" != pull_request ] || [ -n "$CHECKOUT_REF" ]; then
+            lint=true
+            spesen_go=true spesen_web=true spesen_docker=true
+            mahlzeit_go=true mahlzeit_web=true mahlzeit_docker=true
+          else
+            git diff --no-renames --name-only -z HEAD^1 HEAD > "$RUNNER_TEMP/changed-paths"
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                .github/workflows/*)
+                  spesen_go=true spesen_web=true spesen_docker=true
+                  mahlzeit_go=true mahlzeit_web=true mahlzeit_docker=true
+                  ;;
+                internal/*|go.mod|go.sum)
+                  spesen_go=true spesen_docker=true
+                  mahlzeit_go=true mahlzeit_docker=true
+                  ;;
+                .dockerignore)
+                  spesen_docker=true
+                  mahlzeit_docker=true
+                  ;;
+                apps/spesen/cmd/*|apps/spesen/internal/*|apps/spesen/data/*|apps/spesen/fixtures/*)
+                  spesen_go=true spesen_docker=true
+                  ;;
+                apps/spesen/web/*)
+                  spesen_web=true spesen_docker=true
+                  ;;
+                apps/spesen/docker/*)
+                  spesen_docker=true
+                  ;;
+                apps/mahlzeit/cmd/*|apps/mahlzeit/internal/*)
+                  mahlzeit_go=true mahlzeit_docker=true
+                  ;;
+                apps/mahlzeit/web/*)
+                  mahlzeit_web=true mahlzeit_docker=true
+                  ;;
+                apps/mahlzeit/docker/*)
+                  mahlzeit_docker=true
+                  ;;
+              esac
+              case "$path" in
+                mise.toml|.mise.toml|mise.lock|.config/mise*|mise/*|.mise/*)
+                  spesen_go=true spesen_web=true
+                  mahlzeit_go=true mahlzeit_web=true
+                  ;;
+                apps/spesen/mise.toml)
+                  spesen_go=true spesen_web=true
+                  ;;
+                apps/mahlzeit/mise.toml)
+                  mahlzeit_go=true mahlzeit_web=true
+                  ;;
+              esac
+              case "$path" in
+                .github/*|renovate.json|renovate.json5) lint=true ;;
+              esac
+            done < "$RUNNER_TEMP/changed-paths"
           fi
-          git diff --no-renames --name-only -z HEAD^1 HEAD > "$RUNNER_TEMP/changed-paths"
-          go=false web=false docker=false lint=false
-          while IFS= read -r -d '' path; do
-            case "$path" in
-              .github/workflows/*) go=true web=true docker=true ;;
-              internal/*|go.mod|go.sum) go=true docker=true ;;
-              apps/spesen/cmd/*|apps/spesen/internal/*|apps/spesen/data/*|apps/spesen/fixtures/*) go=true docker=true ;;
-              apps/spesen/web/*) web=true docker=true ;;
-              apps/spesen/docker/*|.dockerignore) docker=true ;;
-            esac
-            case "$path" in
-              mise.toml|.mise.toml|mise.lock|.config/mise*|mise/*|.mise/*|apps/spesen/mise.toml) go=true web=true ;;
-            esac
-            case "$path" in
-              .github/*|renovate.json|renovate.json5) lint=true ;;
-            esac
-          done < "$RUNNER_TEMP/changed-paths"
-          # e2e builds and exercises both sides together, so either changing triggers it
-          e2e=false
-          { [ "$go" = true ] || [ "$web" = true ]; } && e2e=true
+
+          spesen_e2e=false
+          { [ "$spesen_go" = true ] || [ "$spesen_web" = true ]; } && spesen_e2e=true
+          mahlzeit_e2e=false
+          { [ "$mahlzeit_go" = true ] || [ "$mahlzeit_web" = true ]; } && mahlzeit_e2e=true
+
           {
             echo "lint=$lint"
-            echo "go=$go"
-            echo "web=$web"
-            echo "e2e=$e2e"
-            echo "docker=$docker"
+            echo "spesen_go=$spesen_go"
+            echo "spesen_web=$spesen_web"
+            echo "spesen_e2e=$spesen_e2e"
+            echo "spesen_docker=$spesen_docker"
+            echo "mahlzeit_go=$mahlzeit_go"
+            echo "mahlzeit_web=$mahlzeit_web"
+            echo "mahlzeit_e2e=$mahlzeit_e2e"
+            echo "mahlzeit_docker=$mahlzeit_docker"
           } >> "$GITHUB_OUTPUT"
 
-  go:
+  spesen-go:
     needs: changes
-    if: needs.changes.outputs.go == 'true'
+    if: needs.changes.outputs.spesen_go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -108,20 +164,25 @@ jobs:
           cache_save: ${{ github.workflow == 'CI' && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
       - name: Format
         run: |
-          files=$(gofmt -l apps/spesen/cmd apps/spesen/internal apps/spesen/web apps/spesen/data)
+          dirs=(apps/spesen/cmd apps/spesen/internal apps/spesen/web apps/spesen/data)
+          [ -d internal ] && dirs+=(internal)
+          files=$(gofmt -l "${dirs[@]}")
           test -z "$files" || { printf '%s\n' "$files" >&2; exit 1; }
-      - run: go vet ./apps/spesen/...
-      - name: Tests (calculation, SQLite integration, API, Typst export, S3)
-        run: go test ./apps/spesen/...
+      - name: Vet and test
+        run: |
+          pkgs=(./apps/spesen/...)
+          [ -d internal ] && pkgs+=(./internal/...)
+          go vet "${pkgs[@]}"
+          go test "${pkgs[@]}"
         env:
           SPESEN_TYPST: typst
           SPESEN_TEST_S3_ENDPOINT: http://127.0.0.1:7070
           SPESEN_TEST_S3_ACCESS_KEY: test
           SPESEN_TEST_S3_SECRET_KEY: test-secret
 
-  web:
+  spesen-web:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: needs.changes.outputs.spesen_web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -157,9 +218,9 @@ jobs:
           path: ${{ steps.pnpm-store.outputs.path }}
           key: pnpm-spesen-${{ runner.os }}-${{ hashFiles('apps/spesen/web/pnpm-lock.yaml') }}
 
-  e2e:
+  spesen-e2e:
     needs: changes
-    if: needs.changes.outputs.e2e == 'true'
+    if: needs.changes.outputs.spesen_e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -181,7 +242,7 @@ jobs:
       - run: pnpm --dir apps/spesen/web build
       - run: CGO_ENABLED=0 go build -o apps/spesen/bin/spesen ./apps/spesen/cmd/spesen
       - run: pnpm --dir apps/spesen/web exec playwright install --with-deps chromium
-      - name: Playwright (F01 flow, 360 px layout)
+      - name: Playwright (Spesen)
         run: pnpm --dir apps/spesen/web e2e
         env:
           CI: "1"
@@ -193,9 +254,9 @@ jobs:
           name: playwright-report-spesen
           path: apps/spesen/web/playwright-report
 
-  docker:
+  spesen-docker:
     needs: changes
-    if: needs.changes.outputs.docker == 'true'
+    if: needs.changes.outputs.spesen_docker == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -203,7 +264,6 @@ jobs:
         with:
           ref: ${{ needs.changes.outputs.sha }}
           persist-credentials: false
-      # Docker Hub rate-limits the shared runner IPs (429); the mirror serves the same digests.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
@@ -241,6 +301,153 @@ jobs:
       - if: failure()
         run: docker logs spesen || true
 
+  mahlzeit-go:
+    needs: changes
+    if: needs.changes.outputs.mahlzeit_go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          cache_save: false
+      - name: Format
+        run: |
+          dirs=(apps/mahlzeit/cmd apps/mahlzeit/internal apps/mahlzeit/web)
+          [ -d internal ] && dirs+=(internal)
+          files=$(gofmt -l "${dirs[@]}")
+          test -z "$files" || { printf '%s\n' "$files" >&2; exit 1; }
+      - name: Vet and test
+        run: |
+          pkgs=(./apps/mahlzeit/...)
+          [ -d internal ] && pkgs+=(./internal/...)
+          go vet "${pkgs[@]}"
+          go test "${pkgs[@]}"
+        env:
+          MAHLZEIT_TYPST: typst
+
+  mahlzeit-web:
+    needs: changes
+    if: needs.changes.outputs.mahlzeit_web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/mahlzeit/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          cache_save: false
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-mahlzeit-${{ runner.os }}-${{ hashFiles('apps/mahlzeit/web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-mahlzeit-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - name: Generated API client is up to date
+        working-directory: .
+        run: |
+          go run ./apps/mahlzeit/cmd/mahlzeit openapi > apps/mahlzeit/web/openapi.json
+          pnpm --dir apps/mahlzeit/web gen:api
+          git add --intent-to-add -- apps/mahlzeit/web/openapi.json apps/mahlzeit/web/src/api/gen
+          git diff --exit-code HEAD -- apps/mahlzeit/web/openapi.json apps/mahlzeit/web/src/api/gen
+      - if: github.workflow == 'CI' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-mahlzeit-${{ runner.os }}-${{ hashFiles('apps/mahlzeit/web/pnpm-lock.yaml') }}
+
+  mahlzeit-e2e:
+    needs: changes
+    if: needs.changes.outputs.mahlzeit_e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          cache_save: false
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-mahlzeit-${{ runner.os }}-${{ hashFiles('apps/mahlzeit/web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-mahlzeit-${{ runner.os }}-
+      - run: pnpm --dir apps/mahlzeit/web install --frozen-lockfile
+      - run: pnpm --dir apps/mahlzeit/web build
+      - run: CGO_ENABLED=0 go build -o apps/mahlzeit/bin/mahlzeit ./apps/mahlzeit/cmd/mahlzeit
+      - run: pnpm --dir apps/mahlzeit/web exec playwright install --with-deps chromium
+      - name: Playwright (Mahlzeit)
+        run: pnpm --dir apps/mahlzeit/web e2e
+        env:
+          CI: "1"
+          MAHLZEIT_BIN: ${{ github.workspace }}/apps/mahlzeit/bin/mahlzeit
+          MAHLZEIT_TYPST: typst
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-mahlzeit
+          path: apps/mahlzeit/web/playwright-report
+
+  mahlzeit-docker:
+    needs: changes
+    if: needs.changes.outputs.mahlzeit_docker == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
+      - name: Build both platforms
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/mahlzeit/docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          cache-from: type=gha,scope=mahlzeit
+          cache-to: ${{ github.workflow == 'CI' && github.ref == 'refs/heads/main' && github.event_name == 'push' && 'type=gha,mode=max,scope=mahlzeit' || '' }}
+      - name: Load amd64 image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/mahlzeit/docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: mahlzeit:ci
+          cache-from: type=gha,scope=mahlzeit
+      - name: Start nonroot with read-only root filesystem
+        run: |
+          docker run -d --name mahlzeit --read-only --tmpfs /tmp -v mahlzeit-data:/data -p 8080:8080 \
+            -e MAHLZEIT_SETUP_TOKEN=ci mahlzeit:ci
+          for _ in $(seq 1 30); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
+          curl -fsS http://localhost:8080/api/session || { docker logs mahlzeit; exit 1; }
+          curl -fsS http://localhost:8080/manifest.webmanifest > /dev/null
+          docker exec mahlzeit /usr/local/bin/typst --version
+          test "$(docker inspect -f '{{.Config.User}}' mahlzeit)" = "nonroot:nonroot"
+      - if: failure()
+        run: docker logs mahlzeit || true
+
   lint:
     needs: changes
     if: needs.changes.outputs.lint == 'true'
@@ -252,7 +459,19 @@ jobs:
   # required checks match by name across workflows and the fastest one would satisfy the ruleset.
   check:
     if: always()
-    needs: [changes, go, web, e2e, docker, lint]
+    needs:
+      [
+        changes,
+        spesen-go,
+        spesen-web,
+        spesen-e2e,
+        spesen-docker,
+        mahlzeit-go,
+        mahlzeit-web,
+        mahlzeit-e2e,
+        mahlzeit-docker,
+        lint,
+      ]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

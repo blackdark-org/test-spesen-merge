@@ -8,8 +8,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/blackdark/mahlzeit/internal/app"
-	"github.com/blackdark/mahlzeit/internal/folderimport"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/folderimport"
 )
 
 // check runs diagnostics against the live configuration without changing

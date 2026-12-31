@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/blackdark/mahlzeit/internal/calc"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/calc"
 )
 
 func TestProvenWorkingDaysFlow(t *testing.T) {

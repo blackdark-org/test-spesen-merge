@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/blackdark/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
 )
 
 type testReader struct{ calls chan chan error }

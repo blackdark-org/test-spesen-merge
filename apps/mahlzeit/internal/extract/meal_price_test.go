@@ -9,7 +9,7 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
-	"github.com/blackdark/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
 )
 
 const mixedReceipt = `{"date":"2026-10-05","total":12.40,"merchant":"REWE","excludedItems":["Spülmittel 2,49"],"mealPrice":8.5,"uncertain":["mealPrice"]}`

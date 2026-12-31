@@ -1,8 +1,8 @@
 package calc
 
 import (
-	"github.com/blackdark/mahlzeit/internal/money"
-	"github.com/blackdark/mahlzeit/internal/rates"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/money"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/rates"
 )
 
 // Meal is the meal an allowance is granted for (R1).

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/blackdark/mahlzeit/internal/calc"
-	"github.com/blackdark/mahlzeit/internal/money"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/calc"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/money"
 )
 
 func TestListMonthsSummary(t *testing.T) {

@@ -3,7 +3,7 @@ package api
 import (
 	"testing"
 
-	"github.com/blackdark/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
 )
 
 func TestListReceiptsFilterParameters(t *testing.T) {

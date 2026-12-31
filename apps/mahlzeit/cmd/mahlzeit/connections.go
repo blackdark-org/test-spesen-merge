@@ -3,9 +3,9 @@ package main
 import (
 	"context"
 
-	"github.com/blackdark/mahlzeit/internal/app"
-	"github.com/blackdark/mahlzeit/internal/folderimport"
-	"github.com/blackdark/mahlzeit/internal/mailimport"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/folderimport"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/mailimport"
 )
 
 func configureConnections(cfg *Config, a *app.App, reader app.Extractor) error {

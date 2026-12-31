@@ -33,14 +33,14 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
-	"github.com/blackdark/mahlzeit/internal/api"
-	"github.com/blackdark/mahlzeit/internal/app"
-	"github.com/blackdark/mahlzeit/internal/db"
-	"github.com/blackdark/mahlzeit/internal/export"
-	"github.com/blackdark/mahlzeit/internal/extract"
-	"github.com/blackdark/mahlzeit/internal/folderimport"
-	"github.com/blackdark/mahlzeit/internal/mailimport"
-	"github.com/blackdark/mahlzeit/web"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/api"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/db"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/export"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/extract"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/folderimport"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/mailimport"
+	"github.com/blackdark/spesen/apps/mahlzeit/web"
 	_ "time/tzdata" // the image has no time zone files for MAHLZEIT_TIME_ZONE
 )
 

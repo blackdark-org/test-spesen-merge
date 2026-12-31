@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"strings"
 
-	"github.com/blackdark/mahlzeit/internal/calc"
-	"github.com/blackdark/mahlzeit/internal/holidays"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/calc"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/holidays"
 )
 
 // Settings are the company and employee data of the account.

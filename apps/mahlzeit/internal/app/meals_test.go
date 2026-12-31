@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/blackdark/mahlzeit/internal/calc"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/calc"
 )
 
 func TestMealChoiceFlow(t *testing.T) {

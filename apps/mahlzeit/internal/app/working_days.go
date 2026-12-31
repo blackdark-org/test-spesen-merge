@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/blackdark/mahlzeit/internal/calc"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/calc"
 )
 
 func loadWorkingDayProof(ctx context.Context, q querier, employeeID int64, in *calc.Input) error {

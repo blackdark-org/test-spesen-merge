@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/blackdark/mahlzeit/internal/app"
-	"github.com/blackdark/mahlzeit/internal/db"
-	"github.com/blackdark/mahlzeit/internal/export"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/db"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/export"
 )
 
 type testServer struct {

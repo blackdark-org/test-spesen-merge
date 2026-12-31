@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/blackdark/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
 )
 
 // Config configures the watched folder.

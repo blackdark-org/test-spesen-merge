@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/blackdark/mahlzeit/internal/money"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/money"
 )
 
 type mealPriceReader struct{ asked chan bool }

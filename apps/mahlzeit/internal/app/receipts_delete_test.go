@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/blackdark/mahlzeit/internal/db"
-	"github.com/blackdark/mahlzeit/internal/money"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/db"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/money"
 	"github.com/pressly/goose/v3"
 )
 

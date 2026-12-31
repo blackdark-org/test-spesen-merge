@@ -14,7 +14,7 @@ import (
 
 	xwebdav "golang.org/x/net/webdav"
 
-	"github.com/blackdark/mahlzeit/internal/app"
+	"github.com/blackdark/spesen/apps/mahlzeit/internal/app"
 )
 
 // fakeApp records imports; files whose content starts with "bad" are
