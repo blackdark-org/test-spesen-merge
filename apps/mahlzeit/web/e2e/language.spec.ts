@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+import { login } from "./helpers";
+
+// Runs after the desktop flow, so the account exists.
+test("switching to English translates the UI and keeps the choice", async ({ page }) => {
+  await login(page);
+
+  await page.goto("/settings");
+  await page.getByRole("tab", { name: "Integrationen", exact: true }).click();
+  await expect(page.getByText("Mail-Eingang", { exact: true })).toBeVisible();
+  await expect(page.getByText("KI-Belegleser", { exact: true })).toBeVisible();
+  await expect(page.getByText("claude-opus-5-5", { exact: true })).toBeVisible();
+  await expect(page.getByText("Niedrig", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ordner-Import", { exact: true })).toBeVisible();
+  await expect(page.locator("#company")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Import-Protokoll", exact: true }).click();
+  await expect(page.getByText("importiert")).toHaveCount(5);
+  await page.goBack();
+  await expect(page.getByText("Mail-Eingang", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Konto & Darstellung", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Konto & Darstellung", exact: true }).click();
+  await expect(page.locator("#company")).toHaveCount(0);
+  await page.reload();
+  await page.selectOption("#language", "en");
+  await expect(page.locator("main").getByText("Profile", { exact: true })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+  await page.goto("/");
+  await expect(page.locator("main").getByText("Your meal allowance this month")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main navigation" }).first()).toBeAttached();
+});

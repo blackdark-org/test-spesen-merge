@@ -1,0 +1,207 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to check out. Empty uses the caller ref.
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      lint: ${{ steps.areas.outputs.lint }}
+      app: ${{ steps.areas.outputs.app }}
+      docker: ${{ steps.areas.outputs.docker }}
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 2 # the merge commit and its base parent
+          persist-credentials: false
+      - id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: areas
+        env:
+          CHECKOUT_REF: ${{ inputs.ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || [ -n "$CHECKOUT_REF" ]; then
+            {
+              echo "lint=true"
+              echo "app=true"
+              echo "docker=true"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --no-renames --name-only -z HEAD^1 HEAD > "$RUNNER_TEMP/changed-paths"
+          # app: Go and SPA are checked and exercised together (generated client, e2e)
+          app=false docker=false lint=false
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              .github/workflows/*) app=true docker=true ;;
+              cmd/*|internal/*|web/*|go.mod|go.sum) app=true docker=true ;;
+              docker/*) docker=true ;;
+            esac
+            case "$path" in
+              mise.toml|.mise.toml|mise.lock|.config/mise*|mise/*|.mise/*) app=true ;;
+            esac
+            case "$path" in
+              .github/*|renovate.json|renovate.json5) lint=true ;;
+            esac
+          done < "$RUNNER_TEMP/changed-paths"
+          {
+            echo "lint=$lint"
+            echo "app=$app"
+            echo "docker=$docker"
+          } >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          cache_save: ${{ github.workflow == 'CI' && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - run: pnpm --dir web install --frozen-lockfile
+      - run: mise run check
+      - name: Generated API client is up to date
+        run: |
+          go run ./cmd/mahlzeit openapi > web/openapi.json
+          pnpm --dir web gen:api
+          git add --intent-to-add -- web/openapi.json web/src/api/gen
+          git diff --exit-code HEAD -- web/openapi.json web/src/api/gen
+      - if: github.workflow == 'CI' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          cache_save: false
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - run: pnpm --dir web install --frozen-lockfile
+      - run: pnpm --dir web build
+      - run: CGO_ENABLED=0 go build -o bin/mahlzeit ./cmd/mahlzeit
+      - run: pnpm --dir web exec playwright install --with-deps chromium
+      - name: Playwright (desktop flow, 360 px layout)
+        run: pnpm --dir web e2e
+        env:
+          CI: "1"
+          MAHLZEIT_BIN: ${{ github.workspace }}/bin/mahlzeit
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: web/playwright-report
+
+  docker:
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+          persist-credentials: false
+      # Docker Hub rate-limits the shared runner IPs (429); the mirror serves the same digests.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
+      - name: Build both platforms
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          cache-from: type=gha
+          cache-to: ${{ github.workflow == 'CI' && github.ref == 'refs/heads/main' && github.event_name == 'push' && 'type=gha,mode=max' || '' }}
+      - name: Load amd64 image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: mahlzeit:ci
+          cache-from: type=gha
+      - name: Start nonroot with read-only root filesystem
+        run: |
+          docker run -d --name mahlzeit --read-only --tmpfs /tmp -v mahlzeit-data:/data -p 8080:8080 \
+            -e MAHLZEIT_SETUP_TOKEN=ci mahlzeit:ci
+          for _ in $(seq 1 30); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
+          curl -fsS http://localhost:8080/api/session || { docker logs mahlzeit; exit 1; }
+          curl -fsS http://localhost:8080/manifest.webmanifest > /dev/null
+          docker exec mahlzeit /usr/local/bin/typst --version
+          test "$(docker inspect -f '{{.Config.User}}' mahlzeit)" = "nonroot:nonroot"
+      - if: failure()
+        run: docker logs mahlzeit || true
+
+  lint:
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
+    uses: BlackDark/agent-presets/.github/workflows/lint.yml@dacb535a670fe996ce68f2b6f780e9f22e3ad1ca # v1.3.0
+    with:
+      ref: ${{ needs.changes.outputs.sha }}
+
+  # The one required check in the ruleset. Do not add a second workflow with its own gate:
+  # required checks match by name across workflows and the fastest one would satisfy the ruleset.
+  check:
+    if: always()
+    needs: [changes, verify, e2e, docker, lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

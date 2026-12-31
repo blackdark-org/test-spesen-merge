@@ -1,0 +1,387 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  ArrowLeftIcon,
+  CheckIcon,
+  ExternalLinkIcon,
+  Loader2Icon,
+  RotateCcwIcon,
+  SparklesIcon,
+  Trash2Icon,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import {
+  getCheckReceiptMutationOptions,
+  getDeleteReceiptMutationOptions,
+  getGetReceiptQueryOptions,
+  getGetSettingsQueryOptions,
+  getRetryExtractionMutationOptions,
+  getUncheckReceiptMutationOptions,
+  getUpdateReceiptMutationOptions,
+  listReceipts,
+} from "@/api/gen/api";
+import type { Receipt, ReceiptInput } from "@/api/gen/model";
+import { extractionText, isExtractionActive, ReceiptStatusBadge } from "@/components/common";
+import { FormField } from "@/components/form-field";
+import { Notice } from "@/components/notice";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ReceiptWarningsAlert } from "@/components/warnings";
+import { centsToInput, formatDate, parseAmount } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { m } from "@/paraglide/messages";
+
+export const Route = createFileRoute("/_app/receipts/$id")({ component: CheckReceipt });
+
+type Form = { date: string; total: string; mealPrice: string; merchant: string; note: string };
+
+const toForm = (r: Receipt): Form => ({
+  date: r.date,
+  total: centsToInput(r.total),
+  mealPrice: centsToInput(r.mealPrice),
+  merchant: r.merchant,
+  note: r.note,
+});
+
+const fieldWarnings: Partial<Record<keyof Form, string[]>> = {
+  date: ["date_missing", "future_date"],
+  total: ["total_missing"],
+};
+const hasFieldWarning = (r: Receipt, field: keyof Form) =>
+  r.warnings.some((w) => fieldWarnings[field]?.includes(w));
+
+function CheckReceipt() {
+  const id = Number(Route.useParams().id);
+  const q = useQuery({
+    ...getGetReceiptQueryOptions(id),
+    refetchInterval: (q) => (isExtractionActive(q.state.data?.extraction ?? "") ? 1500 : false),
+  });
+  const r = q.data;
+  if (q.isPending) return <Skeleton className="h-96" />;
+  if (!r) return <Notice kind="error">{m.not_found()}</Notice>;
+  return <ReceiptForm key={r.id} receipt={r} />;
+}
+
+function ReceiptForm({ receipt: r }: { receipt: Receipt }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [form, setForm] = useState<Form>(() => toForm(r));
+  const [dirty, setDirty] = useState(false);
+  const settings = useQuery(getGetSettingsQueryOptions());
+  const separateMealPrice = settings.data?.readMealPrice || r.mealPrice > 0;
+  // Values read in the background fill the form until the user types.
+  useEffect(() => {
+    if (!dirty) setForm(toForm(r));
+  }, [r, dirty]);
+
+  const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setDirty(true);
+    setForm((f) => ({ ...f, [k]: e.target.value }));
+  };
+  const cents = parseAmount(form.total);
+  const totalInvalid = form.total !== "" && cents === null;
+  const mealCents = parseAmount(form.mealPrice);
+  const mealPriceError =
+    form.mealPrice === ""
+      ? undefined
+      : mealCents === null
+        ? m.amount_invalid()
+        : mealCents > (cents ?? 0)
+          ? m.err_receipt_meal_price()
+          : undefined;
+  const amountsInvalid = totalInvalid || mealPriceError !== undefined;
+  const totalHint = separateMealPrice ? m.receipt_total_hint() : m.total_hint();
+  const body = (): ReceiptInput => ({
+    date: form.date,
+    total: cents ?? 0,
+    mealPrice: mealCents ?? 0,
+    merchant: form.merchant,
+    note: form.note,
+  });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["listReceipts"] });
+    qc.invalidateQueries({ queryKey: ["getMonth"] });
+    qc.invalidateQueries({ queryKey: ["getReceipt"] });
+  };
+
+  const next = async () => {
+    const data = await listReceipts({ status: "pending" });
+    const other = data.find((x) => x.id !== r.id);
+    if (other) navigate({ to: "/receipts/$id", params: { id: String(other.id) } });
+    else navigate({ to: "/receipts" });
+  };
+  const check = useMutation({
+    ...getCheckReceiptMutationOptions(),
+    onSuccess: () => {
+      refresh();
+      toast.success(m.receipt_checked());
+      next();
+    },
+  });
+  const save = useMutation({
+    ...getUpdateReceiptMutationOptions(),
+    onSuccess: () => {
+      refresh();
+      setDirty(false);
+      toast.success(m.saved());
+    },
+  });
+  const uncheck = useMutation({ ...getUncheckReceiptMutationOptions(), onSuccess: refresh });
+  const retry = useMutation({ ...getRetryExtractionMutationOptions(), onSuccess: refresh });
+  const remove = useMutation({
+    ...getDeleteReceiptMutationOptions(),
+    onSuccess: () => {
+      refresh();
+      navigate({ to: "/receipts" });
+    },
+  });
+  const busy = check.isPending || save.isPending || remove.isPending || uncheck.isPending;
+  const uncertain = (field: string) =>
+    r.extraction === "done" && !dirty && (r.extracted.uncertain ?? []).includes(field);
+  const highlight = (field: keyof Form) =>
+    cn(
+      (uncertain(field) || (form[field] === toForm(r)[field] && hasFieldWarning(r, field))) &&
+        "border-warning ring-2 ring-warning/30",
+    );
+
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <Link
+          to="/receipts"
+          className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeftIcon className="size-4" />
+          {m.nav_receipts()}
+        </Link>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          {r.number ? <span className="tabular">{r.number}</span> : null}
+          <ReceiptStatusBadge status={r.status} />
+        </div>
+      </div>
+      {r.extraction === "failed" ? (
+        <ExtractionFailed receipt={r} onRetry={() => retry.mutate({ id: r.id })} retrying={retry.isPending} />
+      ) : null}
+      <ReceiptWarningsAlert receipt={r} />
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem]">
+        <Card className="overflow-hidden p-0">
+          <a
+            href={`/api/receipts/${r.id}/file`}
+            target="_blank"
+            rel="noreferrer"
+            className="group relative block"
+          >
+            <img
+              src={`/api/receipts/${r.id}/preview`}
+              alt={m.receipt_image({ name: r.filename })}
+              className="max-h-[70dvh] w-full bg-muted object-contain"
+            />
+            <span className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-background/90 px-2 py-1 text-xs">
+              <ExternalLinkIcon className="size-3" />
+              {r.source === "data"
+                ? m.open_data_record()
+                : r.pages > 1
+                  ? m.open_original_pages({ pages: String(r.pages) })
+                  : m.open_original()}
+            </span>
+          </a>
+        </Card>
+
+        <Card>
+          <CardContent className="grid gap-4">
+            <ExtractionState state={r.extraction} />
+            <form
+              className="grid gap-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (r.status === "pending") check.mutate({ id: r.id, data: body() });
+                else save.mutate({ id: r.id, data: body() });
+              }}
+            >
+              <FormField
+                label={m.field_date()}
+                htmlFor="date"
+                hint={uncertain("date") ? m.please_verify() : undefined}
+              >
+                <Input
+                  id="date"
+                  type="date"
+                  value={form.date}
+                  onChange={set("date")}
+                  className={highlight("date")}
+                  required={r.status === "checked"}
+                />
+              </FormField>
+              <FormField
+                label={m.field_total()}
+                htmlFor="total"
+                error={totalInvalid ? m.amount_invalid() : undefined}
+                hint={uncertain("total") ? `${m.please_verify()} ${totalHint}` : totalHint}
+              >
+                <Input
+                  id="total"
+                  inputMode="decimal"
+                  placeholder="0,00"
+                  value={form.total}
+                  onChange={set("total")}
+                  className={highlight("total")}
+                  aria-invalid={totalInvalid}
+                />
+              </FormField>
+              {separateMealPrice ? (
+                <FormField
+                  label={m.field_meal_price()}
+                  htmlFor="mealPrice"
+                  error={mealPriceError}
+                  hint={
+                    uncertain("mealPrice")
+                      ? `${m.please_verify()} ${m.field_meal_price_hint()}`
+                      : m.field_meal_price_hint()
+                  }
+                >
+                  <Input
+                    id="mealPrice"
+                    inputMode="decimal"
+                    placeholder={form.total || "0,00"}
+                    value={form.mealPrice}
+                    onChange={set("mealPrice")}
+                    className={highlight("mealPrice")}
+                    aria-invalid={mealPriceError !== undefined}
+                  />
+                </FormField>
+              ) : null}
+              {r.extracted.excludedItems?.length ? (
+                <div className="text-xs text-muted-foreground">
+                  <p>{m.excluded_items()}</p>
+                  <ul className="list-disc pl-4">
+                    {r.extracted.excludedItems.map((item, i) => (
+                      <li key={i}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              <FormField
+                label={m.field_merchant()}
+                htmlFor="merchant"
+                hint={uncertain("merchant") ? m.please_verify() : undefined}
+              >
+                <Input
+                  id="merchant"
+                  value={form.merchant}
+                  onChange={set("merchant")}
+                  className={highlight("merchant")}
+                />
+              </FormField>
+              <FormField label={m.field_note()} htmlFor="note">
+                <Input id="note" value={form.note} onChange={set("note")} />
+              </FormField>
+              {r.source === "mail" ? (
+                <p className="text-xs text-muted-foreground">{m.received_by_mail({ from: r.mailFrom })}</p>
+              ) : r.source === "folder" ? (
+                <p className="text-xs text-muted-foreground">{m.received_from_folder()}</p>
+              ) : r.source === "data" ? (
+                <p className="text-xs text-muted-foreground">{m.received_from_data()}</p>
+              ) : null}
+              {r.status === "pending" ? (
+                <div className="grid gap-2">
+                  <Button type="submit" size="lg" disabled={busy || !form.date || !cents || amountsInvalid}>
+                    {check.isPending ? <Loader2Icon className="animate-spin" /> : <CheckIcon />}
+                    {m.check_and_next()}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy || amountsInvalid}
+                    onClick={() => save.mutate({ id: r.id, data: body() })}
+                  >
+                    {m.save()}
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid gap-2">
+                  <Button type="submit" disabled={busy || !dirty || !cents || !form.date || amountsInvalid}>
+                    {m.save()}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => uncheck.mutate({ id: r.id })}
+                    disabled={uncheck.isPending}
+                  >
+                    <RotateCcwIcon />
+                    {m.uncheck()}
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    {m.checked_on({ date: formatDate(r.checkedAt) })}
+                  </p>
+                </div>
+              )}
+              <div className="grid gap-2 border-t pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={r.archived || busy}
+                  onClick={() => {
+                    if (window.confirm(m.delete_receipt_confirm())) remove.mutate({ id: r.id });
+                  }}
+                >
+                  <Trash2Icon />
+                  {m.delete_receipt()}
+                </Button>
+                {r.archived ? (
+                  <p className="text-xs text-muted-foreground">{m.receipt_delete_archived()}</p>
+                ) : null}
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+function ExtractionFailed({
+  receipt: r,
+  onRetry,
+  retrying,
+}: {
+  receipt: Receipt;
+  onRetry: () => void;
+  retrying: boolean;
+}) {
+  return (
+    <Notice kind="warning" title={m.extraction_failed()} className="mb-4">
+      {r.extracted.error ? <p>{r.extracted.error}</p> : null}
+      {r.status === "pending" ? (
+        <Button variant="outline" size="sm" className="mt-2" onClick={onRetry} disabled={retrying}>
+          {m.extraction_retry()}
+        </Button>
+      ) : null}
+    </Notice>
+  );
+}
+
+function ExtractionState({ state }: { state: Receipt["extraction"] }) {
+  switch (state) {
+    case "queued":
+    case "processing":
+      return (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2Icon className={cn("size-4", state === "processing" && "animate-spin")} />
+          {extractionText(state)}
+        </p>
+      );
+    case "done":
+      return (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <SparklesIcon className="size-4 text-primary" />
+          {m.extraction_done()}
+        </p>
+      );
+    default:
+      return null;
+  }
+}

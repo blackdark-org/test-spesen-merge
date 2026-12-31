@@ -1,0 +1,48 @@
+package app
+
+import (
+	"context"
+	"database/sql"
+
+	"github.com/blackdark/mahlzeit/internal/export"
+)
+
+// snapshot freezes the month for its report and loads the originals of the
+// receipts that make up counted days.
+func (a *App) snapshot(ctx context.Context, tx *sql.Tx, s *employeeSettings, m *Month, version int) (export.Snapshot, map[int64][]byte, error) {
+	snap := export.Snapshot{
+		Version: version, Month: m.Month, ReopenReason: m.ReopenReason,
+		GeneratedAt:  a.localNow().Format("02.01.2006 15:04"),
+		Company:      export.SnapshotCompany{Name: s.CompanyName, Address: s.CompanyAddress, State: s.State, ChurchTaxBP: s.ChurchTaxBP, LegalBasis: s.LegalBasis},
+		EmployeeName: s.EmployeeName, Result: m.Result,
+	}
+	appended := map[int64]bool{}
+	for _, d := range m.Result.Days {
+		for _, id := range d.ReceiptIDs {
+			appended[id] = d.Counted
+		}
+	}
+	keys := map[int64]string{}
+	var err error
+	snap.Receipts, err = queryAll(ctx, tx, func(rows *sql.Rows) (r export.SnapReceipt, err error) {
+		var key string
+		err = rows.Scan(&r.ID, &r.Number, &r.Date, &r.Merchant, &r.Total, &r.MealPrice, &r.Filename, &r.Mime, &r.Pages, &r.SHA256, &key)
+		if r.Appended = appended[r.ID]; r.Appended {
+			keys[r.ID] = key
+		}
+		return r, err
+	}, `SELECT id, number, date, merchant, total, coalesce(meal_price, 0), filename, mime, pages, sha256, storage_key FROM receipts
+		WHERE employee_id = ? AND status = 'checked' AND date LIKE ? ORDER BY date, id`, s.EmployeeID, m.Month+"-%")
+	if err != nil {
+		return snap, nil, err
+	}
+	files := map[int64][]byte{}
+	for id, key := range keys {
+		b, err := a.Files.Read(key)
+		if err != nil {
+			return snap, nil, err
+		}
+		files[id] = b
+	}
+	return snap, files, nil
+}

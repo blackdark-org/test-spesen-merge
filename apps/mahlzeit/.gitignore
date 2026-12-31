@@ -1,0 +1,18 @@
+# build output
+/bin/
+node_modules/
+# local data
+/data-dev/
+*.db
+*.db-wal
+*.db-shm
+mise.local.toml
+.env
+/web/dist/*
+!/web/dist/.keep
+/web/src/paraglide/
+/web/.tanstack/
+/web/project.inlang/cache/
+/web/project.inlang/.gitignore
+/web/test-results/
+/web/playwright-report/
