@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.2](https://github.com/blackdark-org/test-spesen-merge/compare/spesen-v0.13.1...spesen-v0.13.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* release both apps from this repository ([#4](https://github.com/blackdark-org/test-spesen-merge/issues/4)) ([d07bab2](https://github.com/blackdark-org/test-spesen-merge/commit/d07bab2aa0e0eb12177baf640091ec54aa73ddf67973819c448c028ea8bc4f86))
+
 ## [0.13.1](https://github.com/BlackDark/spesen/compare/v0.13.0...v0.13.1) (2026-12-31)
 
 
