@@ -8,7 +8,7 @@ test("sidebar shows version link to GitHub", async ({ page }) => {
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute(
     "href",
-    /^https:\/\/github\.com\/BlackDark\/spesen(\/releases\/tag\/v.+)?$/,
+    /^https:\/\/github\.com\/BlackDark\/spesen(\/releases\/tag\/spesen-v.+)?$/,
   );
   await expect(link).toHaveAttribute("rel", /noopener/);
 });

@@ -1,7 +1,11 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "release-type": "simple",
-  "include-component-in-tag": false,
+  "separate-pull-requests": true,
+  "make-latest": false,
+  "last-release-sha": "caadc08a5416fa5f57b066a8fcac3ec3a66b48031a37b5e55e7841f6e2fc59a9",
+  "label": "autorelease: pending:spesen",
+  "release-label": "autorelease: tagged:spesen",
   "changelog-sections": [
     { "type": "feat", "section": "Features" },
     { "type": "fix", "section": "Bug Fixes" },
@@ -15,6 +19,10 @@
     { "type": "chore", "section": "Chores", "hidden": true }
   ],
   "packages": {
-    ".": {}
+    ".": {
+      "component": "spesen",
+      "changelog-path": "apps/spesen/CHANGELOG.md",
+      "exclude-paths": ["apps/mahlzeit", "docs", ".github"]
+    }
   }
 }

@@ -6,7 +6,7 @@
 Record trips, receipts and purchases on your phone, compute meal, lodging and mileage allowances, and export one clean PDF to your employer.
 
 [![CI](https://github.com/BlackDark/spesen/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackDark/spesen/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/BlackDark/spesen)](https://github.com/BlackDark/spesen/releases/latest)
+[![Release](https://img.shields.io/github/v/release/BlackDark/spesen?filter=spesen-v*)](https://github.com/BlackDark/spesen/releases?q=spesen-v)
 [![License](https://img.shields.io/github/license/BlackDark/spesen)](../../LICENSE)
 
 [Operations](docs/OPERATIONS.md) · [Features](docs/features.md) · [Calculation rules](docs/CALCULATION_RULES.md) · [Changelog](CHANGELOG.md)
