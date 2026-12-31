@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.3](https://github.com/blackdark-org/test-spesen-merge/compare/mahlzeit-v0.16.2...mahlzeit-v0.16.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **mahlzeit:** test single-app CI and release-please ([#8](https://github.com/blackdark-org/test-spesen-merge/issues/8)) ([7685663](https://github.com/blackdark-org/test-spesen-merge/commit/7685663011a33c8c166106b9215539808971fc34a7ff0333f71677e1861cd71d))
+
 ## [0.16.2](https://github.com/blackdark-org/test-spesen-merge/compare/mahlzeit-v0.16.1...mahlzeit-v0.16.2) (2026-12-31)
 
 
