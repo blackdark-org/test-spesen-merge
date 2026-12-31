@@ -68,3 +68,5 @@ All features: [docs/features.md](docs/features.md).
 <a href="https://github.com/BlackDark/spesen/issues/new">Report a bug</a> · License: <a href="../../LICENSE">AGPL-3.0-only</a><br>
 <sub>Not tax advice; confirm the rules with your tax adviser.</sub>
 </p>
+
+<!-- steady-state test -->
